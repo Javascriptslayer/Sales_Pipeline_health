@@ -1,0 +1,124 @@
+version: 2
+
+models:
+  - name: stg_crm_opportunities
+    description: >
+      Cleaned staging view of raw CRM opportunities from src_crm_opportunities.
+      Preserves all 20 source opportunities (including test records and missing amounts)
+      so downstream models maintain full visibility for governance and filtering.
+    columns:
+      - name: opportunity_id
+        description: Primary identifier for the CRM opportunity.
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_name
+        description: Display name of the sales opportunity.
+        data_tests:
+          - not_null
+      - name: owner_id
+        description: Employee ID of the opportunity owner (foreign key to stg_sales_people).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_sales_people')
+                field: employee_id
+              config:
+                severity: warn
+      - name: amount
+        description: Deal amount in currency units; nullable if missing in source CRM.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: created_at
+        description: Timestamp when the opportunity was created in the CRM.
+        data_tests:
+          - not_null
+      - name: is_test_record
+        description: Boolean indicator flagging non-production test records.
+        data_tests:
+          - not_null
+
+  - name: stg_sales_people
+    description: >
+      Cleaned staging view of the sales team roster from src_sales_people,
+      retaining both active and inactive employees across all roles.
+    columns:
+      - name: employee_id
+        description: Unique employee identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: employee_name
+        description: Full name of the employee.
+        data_tests:
+          - not_null
+      - name: role
+        description: Job role of the employee (used to determine active pipeline eligibility).
+        data_tests:
+          - not_null
+      - name: team_lead
+        description: Name of the employee's team lead.
+        data_tests:
+          - not_null
+      - name: is_active
+        description: Boolean flag indicating whether the employee is currently active.
+        data_tests:
+          - not_null
+
+  - name: stg_opportunity_stage_history
+    description: >
+      Cleaned staging view of append-only opportunity stage change events
+      from src_opportunity_stage_history.
+    columns:
+      - name: stage_event_id
+        description: Unique sequential identifier for each stage transition event.
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_id
+        description: Opportunity associated with the stage transition.
+        data_tests:
+          - not_null
+      - name: stage_name
+        description: Stage name recorded at the time of the transition.
+        data_tests:
+          - not_null
+      - name: changed_at
+        description: Timestamp when the opportunity entered this stage.
+        data_tests:
+          - not_null
+
+  - name: stg_crm_tasks
+    description: >
+      Cleaned staging view of CRM follow-up tasks from src_crm_tasks.
+      Retains orphan tasks (NULL opportunity_id) so data quality monitoring surfaces them.
+    columns:
+      - name: task_id
+        description: Unique identifier for the CRM task.
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_id
+        description: Linked opportunity ID (NULL for orphan tasks not attached to an opportunity).
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: task_status
+        description: Current workflow status of the task.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Not Started', 'In Progress', 'Completed']
+      - name: created_at
+        description: Timestamp when the task was created.
+        data_tests:
+          - not_null
+      - name: due_date
+        description: Scheduled due date for the task (nullable).
+      - name: completed_at
+        description: Timestamp when the task was completed (nullable for open tasks).

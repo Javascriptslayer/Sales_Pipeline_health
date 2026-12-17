@@ -1,0 +1,210 @@
+version: 2
+
+models:
+  - name: metricflow_time_spine
+    description: >
+      Daily calendar time spine table required by the dbt Semantic Layer (MetricFlow)
+      to support time-based metric aggregations and queries.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        description: Calendar date at daily granularity.
+        granularity: day
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_sales_pipeline_health
+    description: >
+      Final governed Sales Operations mart at the grain of one row per opportunity.
+      Combines opportunity metadata, sales owner attributes, latest stage and pipeline
+      category, task activity metrics, and follow-up flags evaluated against reporting_date.
+    semantic_model:
+      enabled: true
+      name: sem_sales_pipeline_health
+    agg_time_dimension: created_date
+    columns:
+      - name: opportunity_id
+        description: Primary key — unique CRM opportunity identifier (1 row per opportunity).
+        entity:
+          name: opportunity
+          type: primary
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_name
+        description: Display name of the sales opportunity.
+        data_tests:
+          - not_null
+      - name: owner_id
+        description: Employee ID of the opportunity owner.
+        data_tests:
+          - not_null
+      - name: owner_name
+        description: Full name of the opportunity owner (NULL if owner_id is missing from roster).
+        dimension:
+          type: categorical
+      - name: owner_role
+        description: Role of the opportunity owner (NULL if owner_id is missing from roster).
+        dimension:
+          type: categorical
+      - name: owner_is_active
+        description: Whether the opportunity owner is an active employee (false if owner is missing).
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: team_lead
+        description: Team lead responsible for the opportunity owner.
+        dimension:
+          type: categorical
+      - name: amount
+        description: Opportunity deal value in currency units (preserved as NULL when missing in CRM).
+      - name: created_at
+        description: Timestamp when the opportunity was created.
+        data_tests:
+          - not_null
+      - name: created_date
+        description: Calendar date when the opportunity was created (default semantic time dimension).
+        dimension:
+          type: time
+        granularity: day
+        data_tests:
+          - not_null
+      - name: is_test_record
+        description: True if the opportunity is flagged as a test record in CRM.
+        data_tests:
+          - not_null
+      - name: latest_stage
+        description: Most recent stage name from opportunity stage history.
+        dimension:
+          type: categorical
+      - name: pipeline_category
+        description: >
+          Derived pipeline category: active, on_hold, won, lost, or unknown
+          (for unmapped stages or opportunities without stage history).
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['active', 'on_hold', 'won', 'lost', 'unknown']
+      - name: latest_stage_changed_at
+        description: Timestamp of the latest stage transition.
+      - name: reporting_date
+        description: Snapshot reporting date used to calculate stage age, overdue tasks, and recency.
+        dimension:
+          type: time
+        granularity: day
+        data_tests:
+          - not_null
+      - name: days_in_current_stage
+        description: Number of calendar days between latest_stage_changed_at and reporting_date.
+      - name: is_eligible_active_opportunity
+        description: >
+          True when the opportunity is not a test record, has an active owner with role
+          Sales Representative or Sales Manager, and has pipeline_category = active.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: is_stale
+        description: >
+          True when the opportunity is eligible for the active pipeline and
+          days_in_current_stage > 14.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: open_task_count
+        description: Count of open (non-Completed) tasks linked to the opportunity.
+        data_tests:
+          - not_null
+      - name: overdue_task_count
+        description: Count of open tasks with non-null due_date strictly before reporting_date.
+        data_tests:
+          - not_null
+      - name: has_overdue_task
+        description: True when overdue_task_count > 0.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: latest_task_activity_at
+        description: >
+          Most recent completed task timestamp, or most recent task creation timestamp
+          if the opportunity has no completed tasks.
+      - name: days_since_last_task_activity
+        description: Number of calendar days between latest_task_activity_at and reporting_date.
+      - name: has_recent_follow_up
+        description: True when latest_task_activity_at is within 14 days of reporting_date.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: requires_follow_up
+        description: >
+          True when the opportunity is eligible for the active pipeline and at least one of
+          the following holds: is_stale, overdue_task_count > 0, or not has_recent_follow_up.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+      - name: follow_up_reason
+        description: >
+          Human-readable semicolon-delimited list of triggered follow-up reasons for
+          opportunities where requires_follow_up is true; NULL otherwise.
+
+    metrics:
+      - name: eligible_active_pipeline_amount
+        label: Eligible Active Pipeline Amount
+        description: >
+          Total deal value (SUM of amount) across all eligible active opportunities
+          (non-test, active owner with role Sales Representative or Sales Manager,
+          and pipeline_category = 'active').
+        type: simple
+        agg: sum
+        expr: amount
+        filter: "{{ Dimension('opportunity__is_eligible_active_opportunity') }} = true"
+
+      - name: stale_pipeline_amount
+        label: Stale Pipeline Amount
+        description: >
+          Total deal value (SUM of amount) across eligible active opportunities whose
+          latest stage change occurred more than 14 days before the reporting date.
+        type: simple
+        agg: sum
+        expr: amount
+        filter: "{{ Dimension('opportunity__is_stale') }} = true"
+
+      - name: stale_opportunity_count
+        label: Stale Opportunity Count
+        description: >
+          Count of eligible active opportunities whose latest stage change occurred
+          more than 14 days before the reporting date.
+        type: simple
+        agg: count
+        expr: opportunity_id
+        filter: "{{ Dimension('opportunity__is_stale') }} = true"
+
+      - name: stale_pipeline_rate
+        label: Stale Pipeline Rate
+        description: >
+          Share of eligible active pipeline value that is stale, computed as
+          stale_pipeline_amount divided by eligible_active_pipeline_amount.
+        type: ratio
+        numerator: stale_pipeline_amount
+        denominator: eligible_active_pipeline_amount
+
+      - name: pipeline_requiring_follow_up_amount
+        label: Pipeline Requiring Follow-up Amount
+        description: >
+          Total deal value (SUM of amount) across eligible active opportunities that
+          require follow-up because they are stale, have one or more overdue tasks,
+          or lack recent follow-up activity within the last 14 days.
+        type: simple
+        agg: sum
+        expr: amount
+        filter: "{{ Dimension('opportunity__requires_follow_up') }} = true"

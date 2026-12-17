@@ -1,0 +1,22 @@
+version: 2
+
+exposures:
+  - name: sales_pipeline_follow_up_dashboard
+    label: Sales Pipeline Follow-up Dashboard
+    type: dashboard
+    maturity: medium
+    url: https://bi.internal.example.com/dashboards/sales-pipeline-follow-up
+    description: >
+      One-page Sales Operations dashboard built on fct_sales_pipeline_health to monitor
+      active pipeline health, compare stale and at risk pipeline across team leads,
+      identify stage bottlenecks, and prioritize the daily opportunity follow-up queue.
+    owner:
+      name: Sales Operations
+      email: sales-ops@example.com
+    depends_on:
+      - ref('fct_sales_pipeline_health')
+      - metric('eligible_active_pipeline_amount')
+      - metric('stale_pipeline_amount')
+      - metric('stale_opportunity_count')
+      - metric('stale_pipeline_rate')
+      - metric('pipeline_requiring_follow_up_amount')

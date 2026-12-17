@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: int_opportunity_latest_stage
+    description: >
+      Intermediate view resolving each opportunity's latest stage from stage history
+      using a deterministic tie-breaker (ORDER BY changed_at DESC, stage_event_id DESC)
+      and deriving the governed pipeline_category.
+    columns:
+      - name: opportunity_id
+        description: Unique opportunity identifier (1 row per opportunity with stage history).
+        data_tests:
+          - unique
+          - not_null
+      - name: latest_stage
+        description: Most recent recorded stage name for the opportunity.
+        data_tests:
+          - not_null
+      - name: latest_stage_changed_at
+        description: Timestamp of the most recent stage change.
+        data_tests:
+          - not_null
+      - name: pipeline_category
+        description: >
+          Derived pipeline category: active (New, Qualified, Proposal, Negotiation),
+          on_hold (On Hold), won (Closed Won), lost (Closed Lost), or unknown.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['active', 'on_hold', 'won', 'lost', 'unknown']
+
+  - name: int_opportunity_task_metrics
+    description: >
+      Intermediate view aggregating CRM tasks to one row per opportunity (excluding
+      orphan tasks with NULL opportunity_id). Calculates open and overdue task counts
+      relative to reporting_date and resolves latest_task_activity_at using latest
+      completed task timestamp with fallback to latest task creation timestamp.
+    columns:
+      - name: opportunity_id
+        description: Unique opportunity identifier (1 row per opportunity with linked tasks).
+        data_tests:
+          - unique
+          - not_null
+      - name: open_task_count
+        description: Count of tasks where task_status is not Completed.
+        data_tests:
+          - not_null
+      - name: overdue_task_count
+        description: Count of open tasks with non-null due_date strictly before reporting_date.
+        data_tests:
+          - not_null
+      - name: latest_completed_task_at
+        description: Most recent completed_at timestamp among Completed tasks.
+      - name: latest_created_task_at
+        description: Most recent task created_at timestamp across all tasks for the opportunity.
+      - name: latest_task_activity_at
+        description: >
+          Latest completed task timestamp if any completed task exists;
+          otherwise falls back to the most recent task creation timestamp.

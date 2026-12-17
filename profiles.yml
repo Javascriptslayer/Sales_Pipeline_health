@@ -1,0 +1,8 @@
+sales_pipeline_health:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: './sales_pipeline_health.duckdb'
+      schema: main
+      threads: 4

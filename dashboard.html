@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Pipeline Follow-up Dashboard — 2026-08-20</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .header .subtitle {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+    .btn-pdf {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 150ms ease;
+    }
+    .btn-pdf:hover { background: #1d4ed8; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      border-top: 3px solid var(--primary);
+    }
+    .kpi.danger { border-top-color: var(--danger); }
+    .kpi.warn { border-top-color: var(--warn); }
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Two-column charts */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .card-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Team-lead comparison bars */
+    .lead-list { display: flex; flex-direction: column; gap: 14px; }
+    .lead-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+    .lead-name { font-weight: 700; }
+    .lead-stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .bar-track {
+      width: 100%;
+      height: 18px;
+      background: #f1f5f9;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+    }
+    .bar-stale { background: #ef4444; height: 100%; }
+    .bar-other-req { background: #f59e0b; height: 100%; }
+    .bar-healthy { background: #10b981; height: 100%; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    /* Stage bottleneck chart */
+    .stage-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .stage-item {
+      display: grid;
+      grid-template-columns: 92px 1fr 124px;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .stage-name { font-weight: 700; }
+    .stage-bar-wrap {
+      background: #f1f5f9;
+      height: 22px;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .stage-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      padding-left: 8px;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .stage-meta {
+      text-align: right;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .badge-days {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-days.high { background: var(--danger-soft); color: var(--danger); }
+    .badge-days.ok { background: var(--ok-soft); color: var(--ok); }
+
+    /* Follow-up Queue Table */
+    .queue-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .queue-controls select {
+      font-size: 12px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+    }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 8px;
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .opp-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: var(--primary); }
+    .null-amt { color: var(--warn); font-style: italic; font-weight: 600; }
+    .reason-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      margin: 1px 3px 1px 0;
+      white-space: nowrap;
+    }
+    .tag-stale { background: var(--danger-soft); color: var(--danger); }
+    .tag-overdue { background: #fef3c7; color: #b45309; }
+    .tag-norecent { background: #ede9fe; color: #6d28d9; }
+
+    /* Observations */
+    .obs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .obs-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 13px 16px;
+    }
+    .obs-box.risk { border-left-color: var(--danger); }
+    .obs-box.action { border-left-color: var(--ok); }
+    .obs-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 5px;
+    }
+    .obs-box.risk .obs-title { color: var(--danger); }
+    .obs-box.action .obs-title { color: var(--ok); }
+    .obs-text { font-size: 12.5px; color: var(--text); }
+
+    .footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding-top: 2px;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col, .obs-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: landscape; margin: 10mm; }
+      body { background: #ffffff; padding: 0; }
+      .no-print { display: none !important; }
+      .page { max-width: 100%; gap: 10px; }
+      .card, .header, .kpi, .obs-box { break-inside: avoid; box-shadow: none; }
+      .header { padding: 10px 14px; }
+      .kpi { padding: 10px 12px; }
+      .kpi-value { font-size: 20px; }
+      .card { padding: 12px 14px; }
+      td, th { padding: 5px 6px; font-size: 11px; }
+      .obs-text { font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Header -->
+    <div class="header">
+      <div>
+        <h1>Sales Pipeline Follow-up Dashboard</h1>
+        <div class="subtitle">
+          Source: <code>main.fct_sales_pipeline_health</code> &middot; dbt Semantic Model: <code>sem_sales_pipeline_health</code> &middot; Exposure: <code>sales_pipeline_follow_up_dashboard</code>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="pill">Reporting Date: 2026-08-20</span>
+        <button class="btn-pdf no-print" onclick="window.print()" title="Save or Print as PDF">
+          &#128424; Export PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- 1. KPI Summary Strip (5 Governed Semantic Metrics) -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Eligible Active Pipeline</div>
+        <div class="kpi-value">$1,070,000</div>
+        <div class="kpi-sub">10 eligible opps (1 NULL amt)</div>
+      </div>
+      <div class="kpi danger">
+        <div class="kpi-label">Stale Pipeline Amount</div>
+        <div class="kpi-value">$739,000</div>
+        <div class="kpi-sub">&gt;14 days in current stage</div>
+      </div>
+      <div class="kpi danger">
+        <div class="kpi-label">Stale Opportunity Count</div>
+        <div class="kpi-value">6</div>
+        <div class="kpi-sub">60.0% of eligible opp count</div>
+      </div>
+      <div class="kpi danger">
+        <div class="kpi-label">Stale Pipeline Rate</div>
+        <div class="kpi-value">69.1%</div>
+        <div class="kpi-sub">$739k &divide; $1,070k eligible</div>
+      </div>
+      <div class="kpi warn">
+        <div class="kpi-label">Requiring Follow-up Amt</div>
+        <div class="kpi-value">$849,000</div>
+        <div class="kpi-sub">79.3% of eligible (7 opps)</div>
+      </div>
+    </div>
+
+    <!-- 2. Team-Lead Comparison + 3. Pipeline Bottleneck View -->
+    <div class="two-col">
+      <!-- Team-Lead Comparison -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Team-Lead Comparison (Eligible Active Pipeline)</div>
+          <div class="card-note">Stale &amp; follow-up share of eligible $</div>
+        </div>
+        <div class="lead-list">
+          <div>
+            <div class="lead-row-top">
+              <span class="lead-name">Jordan Smith</span>
+              <span class="lead-stats">$443k eligible &middot; <strong>$345k stale (77.9%)</strong> &middot; $345k follow-up</span>
+            </div>
+            <div class="bar-track" title="Jordan Smith: $345k stale, $98k healthy">
+              <div class="bar-stale" style="width: 77.9%"></div>
+              <div class="bar-healthy" style="width: 22.1%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="lead-row-top">
+              <span class="lead-name">Morgan Lee</span>
+              <span class="lead-stats">$458k eligible &middot; <strong>$335k stale (73.1%)</strong> &middot; $335k follow-up</span>
+            </div>
+            <div class="bar-track" title="Morgan Lee: $335k stale, $123k healthy">
+              <div class="bar-stale" style="width: 73.1%"></div>
+              <div class="bar-healthy" style="width: 26.9%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="lead-row-top">
+              <span class="lead-name">Casey Nguyen</span>
+              <span class="lead-stats">$169k eligible* &middot; <strong>$59k stale (34.9%)</strong> &middot; <strong>$169k follow-up (100%)</strong></span>
+            </div>
+            <div class="bar-track" title="Casey Nguyen: $59k stale, $110k non-stale follow-up (OPP-011), plus OPP-010 NULL amount">
+              <div class="bar-stale" style="width: 34.9%"></div>
+              <div class="bar-other-req" style="width: 65.1%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#ef4444"></i>Stale (&gt;14d)</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Non-Stale Requiring Follow-up</span>
+          <span><i class="dot" style="background:#10b981"></i>Healthy Active</span>
+        </div>
+        <div class="card-note" style="margin-top:8px">
+          *Casey Nguyen also owns <code>OPP-010</code> (stale, missing deal amount).
+        </div>
+      </div>
+
+      <!-- Pipeline Bottleneck View -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Pipeline Bottleneck by Current Stage</div>
+          <div class="card-note">Eligible active $ &amp; avg days in stage</div>
+        </div>
+        <div class="stage-grid">
+          <div class="stage-item">
+            <div class="stage-name">New</div>
+            <div class="stage-bar-wrap">
+              <div class="stage-bar-fill" style="width: 14%; background: #3b82f6;">$38k</div>
+            </div>
+            <div class="stage-meta">
+              1 opp &middot; <span class="badge-days ok">11.0d avg</span>
+            </div>
+          </div>
+
+          <div class="stage-item">
+            <div class="stage-name">Qualified</div>
+            <div class="stage-bar-wrap">
+              <div class="stage-bar-fill" style="width: 42.6%; background: #3b82f6;">$228k</div>
+            </div>
+            <div class="stage-meta">
+              4 opps &middot; <span class="badge-days ok">10.3d avg</span>
+            </div>
+          </div>
+
+          <div class="stage-item">
+            <div class="stage-name">Proposal</div>
+            <div class="stage-bar-wrap">
+              <div class="stage-bar-fill" style="width: 100%; background: #ef4444;">$535k (2 stale)</div>
+            </div>
+            <div class="stage-meta">
+              3 opps &middot; <span class="badge-days high">32.0d avg</span>
+            </div>
+          </div>
+
+          <div class="stage-item">
+            <div class="stage-name">Negotiation</div>
+            <div class="stage-bar-wrap">
+              <div class="stage-bar-fill" style="width: 50.3%; background: #dc2626;">$269k (2 stale)</div>
+            </div>
+            <div class="stage-meta">
+              2 opps &middot; <span class="badge-days high">33.0d avg</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-note" style="margin-top:12px">
+          Late stages (<strong>Proposal + Negotiation</strong>) hold <strong>$804k (75.1%)</strong> of eligible pipeline with <strong>32–33 avg days</strong> in stage (max 51d).
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Follow-Up Queue -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Prioritized Follow-up Queue (7 Eligible Opportunities)</div>
+          <div class="card-note">Filtered to <code>requires_follow_up = true</code>, sorted by deal amount descending</div>
+        </div>
+        <div class="queue-controls no-print">
+          <label for="leadFilter" style="font-size:12px; color:var(--muted);">Team Lead:</label>
+          <select id="leadFilter" onchange="filterQueue()">
+            <option value="ALL">All Team Leads (7)</option>
+            <option value="Jordan Smith">Jordan Smith (2)</option>
+            <option value="Morgan Lee">Morgan Lee (2)</option>
+            <option value="Casey Nguyen">Casey Nguyen (3)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="queueTable">
+          <thead>
+            <tr>
+              <th>Opportunity</th>
+              <th>Owner</th>
+              <th>Team Lead</th>
+              <th>Stage</th>
+              <th class="num">Amount</th>
+              <th class="num">Days in Stage</th>
+              <th class="num">Open Tasks</th>
+              <th class="num">Overdue</th>
+              <th>Follow-up Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-lead="Jordan Smith">
+              <td><span class="opp-id">OPP-006</span> Wide World Importers</td>
+              <td>Oliver Brown</td>
+              <td>Jordan Smith</td>
+              <td>Proposal</td>
+              <td class="num"><strong>$300,000</strong></td>
+              <td class="num">51d</td>
+              <td class="num">2</td>
+              <td class="num"><strong>1</strong></td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span><span class="reason-tag tag-overdue">Overdue Task</span></td>
+            </tr>
+            <tr data-lead="Morgan Lee">
+              <td><span class="opp-id">OPP-003</span> Fabrikam platform</td>
+              <td>Mia Garcia</td>
+              <td>Morgan Lee</td>
+              <td>Negotiation</td>
+              <td class="num"><strong>$210,000</strong></td>
+              <td class="num">50d</td>
+              <td class="num">1</td>
+              <td class="num"><strong>1</strong></td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span><span class="reason-tag tag-overdue">Overdue Task</span><span class="reason-tag tag-norecent">No Recent Follow-up</span></td>
+            </tr>
+            <tr data-lead="Morgan Lee">
+              <td><span class="opp-id">OPP-001</span> Northwind renewal</td>
+              <td>Ava Patel</td>
+              <td>Morgan Lee</td>
+              <td>Proposal</td>
+              <td class="num"><strong>$125,000</strong></td>
+              <td class="num">31d</td>
+              <td class="num">1</td>
+              <td class="num"><strong>1</strong></td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span><span class="reason-tag tag-overdue">Overdue Task</span></td>
+            </tr>
+            <tr data-lead="Casey Nguyen">
+              <td><span class="opp-id">OPP-011</span> City Power &amp; Light</td>
+              <td>Amelia Thomas</td>
+              <td>Casey Nguyen</td>
+              <td>Proposal</td>
+              <td class="num"><strong>$110,000</strong></td>
+              <td class="num">14d</td>
+              <td class="num">1</td>
+              <td class="num">0</td>
+              <td><span class="reason-tag tag-norecent">No Recent Follow-up</span></td>
+            </tr>
+            <tr data-lead="Casey Nguyen">
+              <td><span class="opp-id">OPP-020</span> School of Fine Art</td>
+              <td>Amelia Thomas</td>
+              <td>Casey Nguyen</td>
+              <td>Negotiation</td>
+              <td class="num"><strong>$59,000</strong></td>
+              <td class="num">16d</td>
+              <td class="num">1</td>
+              <td class="num"><strong>1</strong></td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span><span class="reason-tag tag-overdue">Overdue Task</span><span class="reason-tag tag-norecent">No Recent Follow-up</span></td>
+            </tr>
+            <tr data-lead="Jordan Smith">
+              <td><span class="opp-id">OPP-004</span> Adventure Works pilot</td>
+              <td>Liam Chen</td>
+              <td>Jordan Smith</td>
+              <td>Qualified</td>
+              <td class="num"><strong>$45,000</strong></td>
+              <td class="num">15d</td>
+              <td class="num">1</td>
+              <td class="num">0</td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span></td>
+            </tr>
+            <tr data-lead="Casey Nguyen">
+              <td><span class="opp-id">OPP-010</span> Consolidated Messenger</td>
+              <td>Lucas Anderson</td>
+              <td>Casey Nguyen</td>
+              <td>Qualified</td>
+              <td class="num"><span class="null-amt">Missing (NULL)</span></td>
+              <td class="num">17d</td>
+              <td class="num">0</td>
+              <td class="num">0</td>
+              <td><span class="reason-tag tag-stale">Stale (&gt;14d)</span><span class="reason-tag tag-norecent">No Recent Follow-up</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 5. Two Short Observations -->
+    <div class="obs-grid">
+      <div class="obs-box risk">
+        <div class="obs-title">Key Pattern &amp; Risk</div>
+        <div class="obs-text">
+          Late-stage deals drive most pipeline risk: <strong>Proposal</strong> (32.0d avg) and <strong>Negotiation</strong> (33.0d avg) hold <strong>$804k (75.1%)</strong> of eligible active pipeline, led by <code>OPP-006</code> ($300k, 51d) and <code>OPP-003</code> ($210k, 50d), both with overdue tasks. Additionally, <strong>$364k</strong> in active-looking deals is currently invisible to eligible pipeline reporting due to CRM hygiene gaps (inactive owners <code>E007</code>/<code>E012</code>: $168k, missing owner <code>E404</code>: $64k, unmapped stage <code>Discovery</code>: $132k), and <code>OPP-010</code> is missing its deal amount.
+        </div>
+      </div>
+      <div class="obs-box action">
+        <div class="obs-title">Recommended Action for Sales Operations</div>
+        <div class="obs-text">
+          Launch a weekly team-lead triage SLA starting with the 4 overdue late-stage deals (<strong>$694k</strong> across <code>OPP-006</code>, <code>OPP-003</code>, <code>OPP-001</code>, and <code>OPP-020</code>) and require next-step updates on Casey Nguyen's 100% follow-up queue. In parallel, add CRM validation rules to auto-reassign opportunities from inactive/missing reps, require deal amounts past <em>Qualified</em>, and lock stages to the governed picklist.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function filterQueue() {
+      const selected = document.getElementById('leadFilter').value;
+      const rows = document.querySelectorAll('#queueTable tbody tr');
+      rows.forEach(row => {
+        row.style.display = (selected === 'ALL' || row.dataset.lead === selected) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>
